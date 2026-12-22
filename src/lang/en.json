@@ -420,7 +420,7 @@
   "OSE.Setting.PromptAddClassAbilities": "Offer Class Abilities",
   "OSE.Setting.PromptAddClassAbilitiesHint": "When a class or race is added, or a class gains a level, offer to add the abilities gained.",
   "OSE.Setting.Conditions": "Conditions",
-  "OSE.Setting.ConditionsHint": "Named conditions available to worlds and modules. Each entry needs an id, label, and optional timing, formula, save, and effect changes.",
+  "OSE.Setting.ConditionsHint": "Named conditions available to worlds and modules. Each entry needs an id, label, and optional timing, formula, save with magic or poison modifiers, and effect changes.",
   "OSE.Setting.ConditionTurns": "Automatic condition turns",
   "OSE.Setting.ConditionTurnsHint": "Let the active GM resolve timed conditions when the combat turn changes.",
   "OSE.conditions.TurnDamage": "{condition}: {total} damage.",

@@ -16,7 +16,14 @@ const valid = {
   timing: "start",
   formula: "1d6",
   save: "",
+  saveOptions: {},
   changes: [{ key: "system.ac.mod", type: "add", value: -1 }],
+};
+
+const parseValid = () => {
+  const condition = parseCondition(valid);
+  if (!condition) throw new Error("valid condition failed to parse");
+  return condition;
 };
 
 describe("parseCondition", () => {
@@ -44,6 +51,20 @@ describe("parseCondition", () => {
       parseConditions([valid, { id: "bad" }, { ...valid, id: "stunned", timing: "end" }]).map((c) => c.id),
     ).toEqual(["burning", "stunned"]);
   });
+
+  it("keeps only boolean magic and poison save modifiers", () => {
+    expect(
+      parseCondition({
+        ...valid,
+        id: "poisoned",
+        save: "death",
+        saveOptions: { magic: true, poison: "yes", bonus: 2 },
+      }),
+    ).toMatchObject({
+      save: "death",
+      saveOptions: { magic: true },
+    });
+  });
 });
 
 describe("condition effects", () => {
@@ -59,7 +80,7 @@ describe("condition effects", () => {
   });
 
   it("does not duplicate an active condition", () => {
-    const condition = parseCondition(valid)!;
+    const condition = parseValid();
     expect(planConditionApply(actor, condition)).toEqual({ create: [], deleteIds: [] });
     expect(planConditionRemove(actor, condition)).toEqual({ create: [], deleteIds: ["e1"] });
   });
@@ -75,7 +96,7 @@ describe("condition effects", () => {
         calls.push("delete");
       },
     };
-    const condition = parseCondition(valid)!;
+    const condition = parseValid();
     await applyCondition(mutable, condition, true);
     await applyCondition(mutable, condition, false);
     expect(calls).toEqual(["create:burning"]);

@@ -9,19 +9,32 @@ const burning: ConditionDefinition = {
   timing: "end",
   formula: "1d6",
   save: "",
+  saveOptions: {},
   changes: [],
+};
+
+const poisoned: ConditionDefinition = {
+  ...burning,
+  id: "poisoned",
+  formula: "",
+  save: "death",
+  saveOptions: { magic: true, poison: true },
 };
 
 const hasted: ConditionDefinition = { ...burning, id: "hasted", timing: "start" };
 
-const stubEnvironment = ({ conditionTurns = true, isActiveGM = true } = {}) => {
+const stubEnvironment = ({
+  conditionTurns = true,
+  isActiveGM = true,
+  conditions = [burning, hasted] as ConditionDefinition[],
+} = {}) => {
   const create = vi.fn();
   vi.stubGlobal("game", {
     ...game,
     user: { isActiveGM },
     settings: {
       get: (_namespace: string, key: string) => {
-        if (key === "conditions") return [burning, hasted];
+        if (key === "conditions") return conditions;
         if (key === "conditionTurns") return conditionTurns;
         return undefined;
       },
@@ -80,5 +93,43 @@ describe("processConditionTurn", () => {
     vi.unstubAllGlobals();
     stubEnvironment({ isActiveGM: false });
     expect(await processConditionTurn({ actor }, "end")).toEqual([]);
+  });
+
+  it("rolls throwing saves through actor.rollSave with the condition modifiers", async () => {
+    const create = stubEnvironment({ conditions: [poisoned] });
+    const rollSave = vi.fn(async () => ({ total: 12 }));
+    const deleteEmbeddedDocuments = vi.fn(async () => {});
+    const actor = {
+      effects: [{ id: "e1", flags: { ose: { condition: "poisoned" } } }],
+      system: { saves: { death: { value: 12 } } },
+      rollSave,
+      deleteEmbeddedDocuments,
+    };
+
+    expect(await processConditionTurn({ actor }, "end")).toEqual(["end:poisoned"]);
+    expect(rollSave).toHaveBeenCalledWith("death", {
+      fastForward: true,
+      chatMessage: false,
+      magic: true,
+      poison: true,
+    });
+    expect(deleteEmbeddedDocuments).toHaveBeenCalledWith("ActiveEffect", ["e1"]);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the condition when the actor save fails", async () => {
+    const create = stubEnvironment({ conditions: [poisoned] });
+    const rollSave = vi.fn(async () => ({ total: 11 }));
+    const deleteEmbeddedDocuments = vi.fn(async () => {});
+    const actor = {
+      effects: [{ id: "e1", flags: { ose: { condition: "poisoned" } } }],
+      system: { saves: { death: { value: 12 } } },
+      rollSave,
+      deleteEmbeddedDocuments,
+    };
+
+    expect(await processConditionTurn({ actor }, "end")).toEqual(["end:poisoned"]);
+    expect(deleteEmbeddedDocuments).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 });

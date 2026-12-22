@@ -10,6 +10,11 @@ import { effectKeys } from "./effects/effect-keys";
 
 export type ConditionTiming = "start" | "end" | null;
 
+export type ConditionSaveOptions = {
+  magic?: boolean;
+  poison?: boolean;
+};
+
 export interface ConditionDefinition {
   id: string;
   label: string;
@@ -17,11 +22,21 @@ export interface ConditionDefinition {
   timing: ConditionTiming;
   formula: string;
   save: string;
+  saveOptions: ConditionSaveOptions;
   changes: Change[];
 }
 
 const ID = /^[a-z0-9][a-z0-9_-]*$/;
-const EMPTY: ConditionDefinition = { id: "", label: "", icon: "", timing: null, formula: "", save: "", changes: [] };
+const EMPTY: ConditionDefinition = {
+  id: "",
+  label: "",
+  icon: "",
+  timing: null,
+  formula: "",
+  save: "",
+  saveOptions: {},
+  changes: [],
+};
 
 const effectPaths = () =>
   new Set([...effectKeys("character").map((k) => k.key), ...effectKeys("monster").map((k) => k.key)]);
@@ -48,6 +63,11 @@ export const parseCondition = (value: unknown): ConditionDefinition | null => {
     if (!permitted.has(key) || !Number.isFinite(number)) return null;
     changes.push({ key, type, value: number });
   }
+  const rawSaveOptions =
+    raw.saveOptions && typeof raw.saveOptions === "object" ? (raw.saveOptions as Record<string, unknown>) : {};
+  const saveOptions: ConditionSaveOptions = {};
+  if (rawSaveOptions.magic === true) saveOptions.magic = true;
+  if (rawSaveOptions.poison === true) saveOptions.poison = true;
   return {
     id,
     label,
@@ -55,6 +75,7 @@ export const parseCondition = (value: unknown): ConditionDefinition | null => {
     timing,
     formula: String(raw.formula ?? "").trim(),
     save: String(raw.save ?? "").trim(),
+    saveOptions,
     changes,
   };
 };
@@ -90,6 +111,10 @@ export type ConditionActor = {
   system?: { saves?: Record<string, { value?: number }> };
   getRollData?: () => Record<string, unknown>;
   applyDamage?: (amount: number) => Promise<unknown>;
+  rollSave?: (
+    save: string,
+    options?: ConditionSaveOptions & { fastForward?: boolean; chatMessage?: boolean },
+  ) => Promise<{ total?: number } | undefined>;
   createEmbeddedDocuments?: (type: string, data: unknown[], options?: unknown) => Promise<unknown>;
   deleteEmbeddedDocuments?: (type: string, ids: string[], options?: unknown) => Promise<unknown>;
 };

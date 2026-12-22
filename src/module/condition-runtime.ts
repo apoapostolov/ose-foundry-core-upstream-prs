@@ -6,12 +6,12 @@ import { applyCondition, type ConditionActor, conditionsForTiming, parseConditio
 type CombatantLike = { actor?: unknown };
 
 /** Read and validate the condition registry from world settings. */
-export const registeredConditions = () => {
+const registeredConditions = () => {
   const settings = game.settings as unknown as { get(namespace: string, key: string): unknown };
   return parseConditions(settings.get(game.system.id, "conditions"));
 };
 
-/** Register the setting and publish a validated registry on CONFIG.OSE. */
+/** Register the condition settings. */
 export const registerConditions = () => {
   const settings = game.settings as unknown as {
     register(namespace: string, key: string, config: unknown): void;
@@ -34,7 +34,6 @@ export const registerConditions = () => {
     default: false,
     restricted: true,
   });
-  Object.defineProperty(CONFIG.OSE, "conditions", { configurable: true, get: registeredConditions });
 };
 
 /** Resolve one condition's optional formula and save, then notify and remove it when cleared. */
@@ -54,9 +53,14 @@ export const resolveTimedCondition = async (
   }
   if (condition.save) {
     const target = saveTarget(actor, condition.save);
-    if (target !== null) {
-      const save = await new Roll("1d20", rollData).evaluate();
-      if (Number(save.total) >= target) {
+    if (target !== null && actor.rollSave) {
+      const roll = await actor.rollSave(condition.save, {
+        fastForward: true,
+        chatMessage: false,
+        ...condition.saveOptions,
+      });
+      const total = Number(roll?.total);
+      if (Number.isFinite(total) && total >= target) {
         await applyCondition(actor, condition, false);
         await ChatMessage.create({
           content: game.i18n.format("OSE.conditions.Cleared", { condition: label }),
@@ -68,10 +72,7 @@ export const resolveTimedCondition = async (
 };
 
 /** Process timed conditions for one combatant at one turn phase. */
-export const processConditionTurn = async (
-  combatant: CombatantLike | null | undefined,
-  timing: "start" | "end",
-) => {
+export const processConditionTurn = async (combatant: CombatantLike | null | undefined, timing: "start" | "end") => {
   if (!game.user?.isActiveGM) return [];
   const settings = game.settings as unknown as { get(namespace: string, key: string): unknown };
   if (!settings.get(game.system.id, "conditionTurns")) return [];
