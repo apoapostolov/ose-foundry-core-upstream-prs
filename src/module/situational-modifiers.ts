@@ -49,9 +49,9 @@ export const parseModifier = (value: unknown): SituationalModifier | null => {
     .replace(/[\s-]+/g, "_");
   const label = String(raw.label ?? "").trim();
   const rawTarget = String(raw.target ?? "").trim();
-  const target = TARGETS.find((t) => t.toLowerCase() === rawTarget.toLowerCase()) ?? (rawTarget as ModifierTarget);
+  const target = TARGETS.find((t) => t.toLowerCase() === rawTarget.toLowerCase());
   const number = Number(raw.value);
-  if (!ID.test(id) || !label || !(target in modifierPaths()) || !Number.isFinite(number)) return null;
+  if (!ID.test(id) || !label || !target || !Number.isFinite(number)) return null;
   return { id, label, target, value: number };
 };
 

@@ -51,6 +51,8 @@ describe("parseModifier", () => {
     expect(parseModifier({ label: "No id", target: "melee", value: 1 })).toBeNull();
     expect(parseModifier({ id: "bad!", label: "Bad", target: "melee", value: 1 })).toBeNull();
     expect(parseModifier({ id: "bad", label: "Bad", target: "other", value: 1 })).toBeNull();
+    expect(parseModifier({ id: "bad", label: "Bad", target: "xp", value: 1 })).toBeNull();
+    expect(parseModifier({ id: "bad", label: "Bad", target: "toString", value: 1 })).toBeNull();
     expect(parseModifier({ id: "bad", label: "Bad", target: "melee", value: "x" })).toBeNull();
   });
 });
