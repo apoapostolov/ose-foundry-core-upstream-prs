@@ -327,7 +327,7 @@
     </div>
 
     {{!-- Restrictions --}}
-    {{!-- Class modifiers, GM only --}}
+    {{!-- Class modifiers --}}
     <div class="tab {{tabs.modifiers.cssClass}}" data-group="primary" data-tab="modifiers">
       <p class="hint">{{localize 'OSE.classes.ModifiersHint'}}</p>
       {{#if canEditClass}}
@@ -344,8 +344,6 @@
         </tbody>
       </table>
       <button type="button" data-action="addClassModifier"><i class="fas fa-plus"></i> {{localize 'OSE.classes.AddModifier'}}</button>
-      {{else}}
-      <p class="hint">{{localize 'OSE.classes.ModifiersGmOnly'}}</p>
       {{/if}}
     </div>
 

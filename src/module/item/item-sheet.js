@@ -178,7 +178,7 @@ export default class OseItemSheet extends HandlebarsApplicationMixin(ItemSheetV2
   }
 
   get canEditClass() {
-    return this.item.type === "class" && this.isEditable && !!game.user?.isGM;
+    return this.item.type === "class" && this.isEditable;
   }
 
   static PARTS = {
