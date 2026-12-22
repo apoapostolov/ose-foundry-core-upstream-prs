@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { advanceLightSources } from "../light-sources-runtime";
 import { createDungeonTurnWatcher } from "../light-sources-turns";
 
-const setting = { key: "osr-helper.turnData" };
+const updated = (value: unknown) => ({ key: "osr-helper.turnData", value });
 const turnData = (total: number, travelTotal = 2) => ({
   dungeon: { total },
   travel: { total: travelTotal },
@@ -28,7 +28,7 @@ describe("dungeon turn watcher", () => {
     const { instance, advance } = watcher({ party: [actor] });
     instance.resync(turnData(4));
 
-    const delta = await instance.onUpdateSetting(setting, turnData(5));
+    const delta = await instance.onUpdateSetting(updated(turnData(5)));
 
     expect(delta).toBe(1);
     expect(advance).toHaveBeenCalledTimes(1);
@@ -39,7 +39,7 @@ describe("dungeon turn watcher", () => {
     const { instance, advance } = watcher({ party: [{}] });
     instance.resync(turnData(4));
 
-    const delta = await instance.onUpdateSetting(setting, turnData(6));
+    const delta = await instance.onUpdateSetting(updated(turnData(6)));
 
     expect(delta).toBe(2);
     expect(advance).toHaveBeenCalledTimes(2);
@@ -49,8 +49,8 @@ describe("dungeon turn watcher", () => {
     const { instance, advance } = watcher({ party: [{}] });
     instance.resync(turnData(4, 2));
 
-    await instance.onUpdateSetting(setting, turnData(4, 3));
-    await instance.onUpdateSetting({ key: "osr-helper.lastTick" }, turnData(5, 3));
+    await instance.onUpdateSetting(updated(turnData(4, 3)));
+    await instance.onUpdateSetting({ key: "osr-helper.lastTick", value: turnData(5, 3) });
 
     expect(advance).not.toHaveBeenCalled();
   });
@@ -59,7 +59,7 @@ describe("dungeon turn watcher", () => {
     const { instance, advance } = watcher({ active: false, party: [{}] });
     instance.resync(turnData(4));
 
-    const delta = await instance.onUpdateSetting(setting, turnData(5));
+    const delta = await instance.onUpdateSetting(updated(turnData(5)));
 
     expect(delta).toBe(0);
     expect(advance).not.toHaveBeenCalled();
@@ -69,7 +69,7 @@ describe("dungeon turn watcher", () => {
     const { instance, advance } = watcher({ party: [{}] });
 
     instance.resync(turnData(9));
-    const delta = await instance.onUpdateSetting(setting, turnData(9));
+    const delta = await instance.onUpdateSetting(updated(turnData(9)));
 
     expect(delta).toBe(0);
     expect(advance).not.toHaveBeenCalled();
@@ -79,19 +79,32 @@ describe("dungeon turn watcher", () => {
     const { instance, advance } = watcher({ gm: false, party: [{}] });
     instance.resync(turnData(4));
 
-    const delta = await instance.onUpdateSetting(setting, turnData(5));
+    const delta = await instance.onUpdateSetting(updated(turnData(5)));
 
     expect(delta).toBe(0);
     expect(advance).not.toHaveBeenCalled();
+  });
+
+  it("keeps a non-active GM's baseline current for a later takeover", async () => {
+    const options = { gm: false, party: [{}] };
+    const { instance, advance } = watcher(options);
+    instance.resync(turnData(4));
+
+    await instance.onUpdateSetting(updated(turnData(5)));
+    options.gm = true;
+    const delta = await instance.onUpdateSetting(updated(turnData(6)));
+
+    expect(delta).toBe(1);
+    expect(advance).toHaveBeenCalledTimes(1);
   });
 
   it("resyncs on reset and does not advance from a stale baseline", async () => {
     const { instance, advance } = watcher({ party: [{}] });
     instance.resync(turnData(10));
 
-    expect(await instance.onUpdateSetting(setting, turnData(0))).toBe(0);
+    expect(await instance.onUpdateSetting(updated(turnData(0)))).toBe(0);
     expect(advance).not.toHaveBeenCalled();
-    expect(await instance.onUpdateSetting(setting, turnData(1))).toBe(1);
+    expect(await instance.onUpdateSetting(updated(turnData(1)))).toBe(1);
     expect(advance).toHaveBeenCalledTimes(1);
   });
 
@@ -99,8 +112,8 @@ describe("dungeon turn watcher", () => {
     const { instance, advance } = watcher({ party: [{}] });
     instance.resync(turnData(4));
 
-    expect(await instance.onUpdateSetting(setting, { dungeon: {} })).toBe(0);
-    expect(await instance.onUpdateSetting(setting, turnData(5))).toBe(0);
+    expect(await instance.onUpdateSetting(updated({ dungeon: {} }))).toBe(0);
+    expect(await instance.onUpdateSetting(updated(turnData(5)))).toBe(0);
     expect(advance).not.toHaveBeenCalled();
   });
 
@@ -121,7 +134,7 @@ describe("dungeon turn watcher", () => {
     });
     instance.resync(turnData(4));
 
-    const delta = await instance.onUpdateSetting(setting, turnData(5));
+    const delta = await instance.onUpdateSetting(updated(turnData(5)));
 
     expect(delta).toBe(1);
     expect(torch.update).toHaveBeenCalledTimes(1);

@@ -27,6 +27,7 @@ describe("OseDataModelContainer", () => {
       expect(container.weight).toBe(0);
       expect(container.itemslots).toBe(1);
       expect(container.quantity).toEqual({ value: 0, max: 0 });
+      expect(container.light).toEqual({ active: false, turns: 0, remaining: 0, radius: 0 });
     });
   });
 

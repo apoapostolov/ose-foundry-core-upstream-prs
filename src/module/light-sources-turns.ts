@@ -19,6 +19,11 @@ type DungeonTurnWatcherOptions = {
 
 const TURN_DATA_KEY = "osr-helper.turnData";
 
+type TurnSetting = {
+  key?: string;
+  value?: unknown;
+};
+
 const dungeonTotal = (value: unknown): number | null => {
   if (!value || typeof value !== "object") return null;
   const dungeon = (value as { dungeon?: unknown }).dungeon;
@@ -44,14 +49,14 @@ export const createDungeonTurnWatcher = ({
     lastTotal = dungeonTotal(value);
   };
 
-  const onUpdateSetting = async (setting: { key?: string } | undefined, value: unknown): Promise<number> => {
+  const onUpdateSetting = async (setting: TurnSetting | undefined): Promise<number> => {
     if (!isModuleActive()) {
       lastTotal = null;
       return 0;
     }
-    if (setting?.key !== TURN_DATA_KEY || !isActiveGM()) return 0;
+    if (setting?.key !== TURN_DATA_KEY) return 0;
 
-    const next = dungeonTotal(value);
+    const next = dungeonTotal(setting.value);
     if (next === null) {
       lastTotal = null;
       return 0;
@@ -59,7 +64,7 @@ export const createDungeonTurnWatcher = ({
 
     const previous = lastTotal;
     lastTotal = next;
-    if (previous === null || next <= previous) return 0;
+    if (!isActiveGM() || previous === null || next <= previous) return 0;
 
     const delta = next - previous;
     for (const actor of getParty()) {

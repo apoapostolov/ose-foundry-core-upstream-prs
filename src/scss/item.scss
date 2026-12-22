@@ -176,24 +176,26 @@
         border: 1px solid var(--color-border);
         border-radius: 3px;
 
-        > legend {
+        > summary {
           padding: 0 3px;
           font-size: var(--font-size-12);
+          cursor: pointer;
         }
 
         .form-group {
-          gap: 0;
+          gap: 0.25rem;
           font-size: var(--font-size-12);
 
           > .form-label {
-            flex: 0 0 48px;
-            overflow: hidden;
-            white-space: nowrap;
-            text-overflow: ellipsis;
+            flex: 1 1 auto;
+            min-width: 0;
+            padding: 0;
+            line-height: 1.15;
+            white-space: normal;
           }
 
           > .form-fields {
-            flex: 1 1 auto;
+            flex: 0 0 52px;
             min-width: 0;
             justify-content: flex-end;
           }

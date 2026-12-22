@@ -53,7 +53,12 @@ export const isLit = (light: LightState) => light.active && light.remaining > 0 
 
 /** Foundry token light fields. Convert feet to the scene's display unit only. */
 export const tokenLightChanges = (light: LightState, grid?: SceneGridLike) => {
-  const feetPerUnit = FEET_PER_SCENE_UNIT[String(grid?.units ?? "").trim().toLowerCase()] ?? 1;
+  const feetPerUnit =
+    FEET_PER_SCENE_UNIT[
+      String(grid?.units ?? "")
+        .trim()
+        .toLowerCase()
+    ] ?? 1;
   return {
     dim: isLit(light) ? Math.max(0, light.radius / feetPerUnit) : 0,
     bright: 0,

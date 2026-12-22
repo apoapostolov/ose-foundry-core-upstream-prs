@@ -3,7 +3,6 @@
  */
 
 import { insertByLevel, sortByLevel } from "../classes/abilities";
-import { hasLightSourceData } from "../light-sources";
 import { buildEffectData, readChanges } from "../classes/effects";
 import { resizeLevels, xpForLevel } from "../classes/levels";
 import { toKey } from "../classes/matching";
@@ -25,6 +24,7 @@ import {
   legendSuggestions,
   renameColumnKeys,
 } from "../classes/tables";
+import { hasLightSourceData } from "../light-sources";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;

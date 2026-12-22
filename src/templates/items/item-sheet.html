@@ -95,9 +95,9 @@
           </div>
         </label>
         {{/unless}}
-        {{#if isLightSource}}
-        <fieldset class="light-source">
-          <legend>{{localize "OSE.items.LightSource"}}</legend>
+        {{#if (eq type "item")}}
+        <details class="light-source" {{#if isLightSource}}open{{/if}}>
+          <summary>{{localize "OSE.items.LightSource"}}</summary>
           <label class="form-group">
             <span class="form-label">{{localize "OSE.items.LightActive"}}</span>
             <div class="form-fields">
@@ -136,7 +136,7 @@
               <input type="text" name="system.light.radius" value="{{system.light.radius}}" data-dtype="Number" />
             </div>
           </label>
-        </fieldset>
+        </details>
         {{/if}}
       </div>
       <div class="description">

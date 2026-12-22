@@ -2,11 +2,11 @@
  * @file Document-facing light source helpers.
  */
 import {
-  type LightState,
-  type SceneGridLike,
   hasLightChange,
+  type LightState,
   parseLight,
   planAdvanceLights,
+  type SceneGridLike,
   tokenLightChanges,
 } from "./light-sources";
 

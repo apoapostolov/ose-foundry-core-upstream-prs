@@ -19,6 +19,7 @@ export default class OseDataModelContainer
   declare quantity: { value: number | null; max: number | null };
   declare weight: number | null;
   declare itemslots: number;
+  declare light: { active: boolean; turns: number; remaining: number; radius: number };
 
   static defineSchema() {
     const { SchemaField, StringField, NumberField, ArrayField, ObjectField, BooleanField } = foundry.data.fields;
@@ -35,6 +36,12 @@ export default class OseDataModelContainer
       }),
       weight: new NumberField({ min: 0, initial: 0 }),
       itemslots: new NumberField({ min: 0, initial: 1 }),
+      light: new SchemaField({
+        active: new BooleanField({ initial: false }),
+        turns: new NumberField({ min: 0, initial: 0 }),
+        remaining: new NumberField({ min: 0, initial: 0 }),
+        radius: new NumberField({ min: 0, initial: 0 }),
+      }),
     };
   }
 

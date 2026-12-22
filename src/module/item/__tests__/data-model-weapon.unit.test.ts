@@ -20,6 +20,7 @@ describe("OseDataModelWeapon", () => {
       expect(weapon.equipped).toBe(false);
       expect(weapon.itemslots).toBe(1);
       expect(weapon.weight).toBe(0);
+      expect(weapon.light).toEqual({ active: false, turns: 0, remaining: 0, radius: 0 });
     });
   });
 
