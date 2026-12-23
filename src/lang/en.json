@@ -19,6 +19,8 @@
   "OSE.dialog.createItem": "Create Item",
   "OSE.dialog.itemType": "Item type",
   "OSE.dialog.itemName": "Item name",
+  "OSE.dialog.advanceTurn": "Advance Turn",
+  "OSE.dialog.advanceTurnHint": "Use one turn of fuel for each lit light source carried by party members.",
   "OSE.dialog.xp.deal": "Deal XP",
   "OSE.dialog.xp.amount": "Amount",
   "OSE.dialog.xp.label": "XP",

@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   advanceLight,
-  hasLightChange,
-  hasLightSourceData,
   isLit,
   largestLitLight,
   parseLight,
   planAdvanceLights,
+  startingRemaining,
   tokenLightChanges,
 } from "../light-sources";
 
@@ -74,21 +73,12 @@ describe("isLit and tokenLightChanges", () => {
   });
 });
 
-describe("hasLightSourceData", () => {
-  it("distinguishes a configured light from blank item defaults", () => {
-    expect(hasLightSourceData(light({ enabled: false, active: false, turns: 0, remaining: 0, radius: 0 }))).toBe(false);
-    expect(hasLightSourceData(undefined)).toBe(false);
-    expect(hasLightSourceData(light({ active: false, turns: 0, remaining: 0, radius: 0 }))).toBe(true);
-    expect(hasLightSourceData(light({ enabled: false, active: false, turns: 6, remaining: 6 }))).toBe(true);
-  });
-});
-
-describe("hasLightChange", () => {
-  it("matches nested and dotted light updates only", () => {
-    expect(hasLightChange({ system: { light: { active: true } } })).toBe(true);
-    expect(hasLightChange({ "system.light.radius": 30 })).toBe(true);
-    expect(hasLightChange({ system: { cost: 1 } })).toBe(false);
-    expect(hasLightChange({ system: { lighting: true } })).toBe(false);
+describe("startingRemaining", () => {
+  it("fills remaining from turns when a source with no fuel is lit", () => {
+    expect(startingRemaining(6, 0)).toBe(6);
+    expect(startingRemaining(6, 4)).toBe(4);
+    expect(startingRemaining(0, 0)).toBe(0);
+    expect(startingRemaining(Number.NaN, Number.NaN)).toBe(0);
   });
 });
 

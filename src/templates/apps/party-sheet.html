@@ -3,6 +3,15 @@
     <div id="empty"></div>
     {{#if user.isGM}}
     <button
+      id="advance-turn"
+      class="item-control"
+      type="button"
+      data-action="advanceTurn"
+      title="{{localize 'OSE.dialog.advanceTurnHint'}}"
+    >
+      {{localize 'OSE.dialog.advanceTurn'}}
+    </button>
+    <button
       id="deal-xp"
       class="item-control"
       type="button"

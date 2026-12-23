@@ -76,20 +76,10 @@ export const tokenLightChanges = (light: LightState, grid?: SceneGridLike) => {
   };
 };
 
-/** Whether an item carries actual light-source data rather than blank defaults. */
-export const hasLightSourceData = (value: unknown): boolean => {
-  const light = parseLight(value);
-  return light.enabled || light.active || light.turns > 0 || light.remaining > 0 || light.radius > 0;
-};
-
-/** Whether an update payload touches `system.light`, nested or dotted. */
-export const hasLightChange = (change: unknown, path: readonly string[] = []): boolean => {
-  if (!change || typeof change !== "object") return false;
-  return Object.entries(change).some(([key, value]) => {
-    const next = [...path, key];
-    const field = next.join(".");
-    return field === "system.light" || field.startsWith("system.light.") || hasLightChange(value, next);
-  });
+/** Fuel to start with when a source is lit: keep remaining, or fill from turns when empty. */
+export const startingRemaining = (turns: number, remaining: number): number => {
+  if (Number.isFinite(remaining) && remaining > 0) return remaining;
+  return Number.isFinite(turns) && turns > 0 ? turns : 0;
 };
 
 /** Pick the lit item with the widest radius. Ties keep the first item. */

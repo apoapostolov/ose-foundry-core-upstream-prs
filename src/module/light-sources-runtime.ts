@@ -1,7 +1,13 @@
 /**
  * @file Document-facing light source helpers.
  */
-import { largestLitLight, planAdvanceLights, type SceneGridLike, tokenLightChanges } from "./light-sources";
+import {
+  type LightState,
+  largestLitLight,
+  planAdvanceLights,
+  type SceneGridLike,
+  tokenLightChanges,
+} from "./light-sources";
 
 type TokenLight = { dim: number; bright: number };
 
@@ -10,6 +16,7 @@ type LightTokenDocument = {
   flags?: Record<string, Record<string, unknown>>;
   getFlag?: (scope: string, key: string) => unknown;
   parent?: { grid?: SceneGridLike };
+  actor?: LightActor | null;
   update: (data: unknown) => Promise<unknown>;
 };
 
@@ -77,6 +84,29 @@ export const advanceLightSources = async (actor: { items?: Iterable<LightItem> }
   return plan;
 };
 
+const applyTokenLight = async (document: LightTokenDocument, best: LightState | null, scope: string) => {
+  const previous = readSavedLight(document);
+
+  if (best) {
+    const update: Record<string, unknown> = {
+      light: tokenLightChanges(best, document.parent?.grid),
+    };
+    if (!previous) {
+      update.flags = { [scope]: { [SAVED_LIGHT_FLAG]: currentTokenLight(document) } };
+    }
+    await document.update(update);
+    return update;
+  }
+  if (!previous) return null;
+
+  const update: Record<string, unknown> = {
+    light: previous,
+    flags: { [scope]: { [SAVED_LIGHT_FLAG]: null } },
+  };
+  await document.update(update);
+  return update;
+};
+
 /**
  * Apply the actor's widest lit radius to every active owned token. The first
  * light applied remembers the token's own light, and the last light going out
@@ -92,29 +122,33 @@ export const reconcileActorLight = async (actor: LightActor, options: { excludeI
   const updates: Record<string, unknown>[] = [];
 
   for (const token of tokens) {
-    const document = token.document;
-    const previous = readSavedLight(document);
-
-    if (best) {
-      const update: Record<string, unknown> = {
-        light: tokenLightChanges(best, document.parent?.grid),
-      };
-      if (!previous) {
-        update.flags = { [scope]: { [SAVED_LIGHT_FLAG]: currentTokenLight(document) } };
-      }
-      await document.update(update);
-      updates.push(update);
-    } else if (previous) {
-      const update: Record<string, unknown> = {
-        light: previous,
-        flags: { [scope]: { [SAVED_LIGHT_FLAG]: null } },
-      };
-      await document.update(update);
-      updates.push(update);
-    }
+    const update = await applyTokenLight(token.document, best, scope);
+    if (update) updates.push(update);
   }
 
   return updates;
+};
+
+/** Apply the actor's current light to one token document, such as a newly created token. */
+export const applyActorLightToToken = async (document: LightTokenDocument, actor = document.actor) => {
+  if (!actor) return null;
+  const best = largestLitLight(actor.items ?? []);
+  if (!best) return null;
+  return applyTokenLight(document, best, flagScope());
+};
+
+/** Apply light to a newly created token only on the client that created it. */
+export const reconcileCreatedTokenLightForUser = (document: LightTokenDocument, userId: unknown) => {
+  const currentUserId = (globalThis as { game?: { user?: { id?: string } } }).game?.user?.id;
+  if (typeof userId !== "string" || userId !== currentUserId) return Promise.resolve(null);
+  return applyActorLightToToken(document);
+};
+
+/** Advance every party member's lit light sources by one turn. */
+export const advancePartyLightSources = async (actors: Iterable<{ items?: Iterable<LightItem> }>) => {
+  const plans = [];
+  for (const actor of actors) plans.push(await advanceLightSources(actor));
+  return plans;
 };
 
 /** Run actor light reconciliation only on the client that changed the item. */

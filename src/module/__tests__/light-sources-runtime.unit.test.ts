@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { advanceLightSources, reconcileActorLight, reconcileItemLightForUser } from "../light-sources-runtime";
+import {
+  advanceLightSources,
+  advancePartyLightSources,
+  reconcileActorLight,
+  reconcileCreatedTokenLightForUser,
+  reconcileItemLightForUser,
+} from "../light-sources-runtime";
 
 const light = (overrides: Record<string, unknown> = {}) => ({
   enabled: true,
@@ -16,6 +22,7 @@ type TokenDocumentLike = {
   light: { dim: number; bright: number };
   flags: Record<string, Record<string, unknown>>;
   parent: { grid: { units: string } };
+  actor?: never;
   getFlag: (scope: string, key: string) => unknown;
   update: ReturnType<typeof vi.fn>;
 };
@@ -179,6 +186,58 @@ describe("reconcileItemLightForUser", () => {
   });
 });
 
+describe("reconcileCreatedTokenLightForUser", () => {
+  it("applies the actor's current light when this client creates a token", async () => {
+    const game = (globalThis as unknown as { game: { user?: { id?: string } } }).game;
+    game.user = { id: "gm-1" };
+    const token = makeToken({ dim: 15, bright: 10 });
+    token.document.actor = { items: [torch(30)] } as never;
+
+    expect(await reconcileCreatedTokenLightForUser(token.document as never, "other-user")).toBeNull();
+    expect(token.document.update).not.toHaveBeenCalled();
+
+    await reconcileCreatedTokenLightForUser(token.document as never, "gm-1");
+    expect(token.document.light).toEqual({ dim: 30, bright: 0 });
+    expect(token.document.flags.ose?.lightSourcePrevious).toEqual({ dim: 15, bright: 10 });
+  });
+
+  it("leaves a newly created token alone when the actor has no lit source", async () => {
+    const game = (globalThis as unknown as { game: { user?: { id?: string } } }).game;
+    game.user = { id: "gm-1" };
+    const token = makeToken({ dim: 15, bright: 10 });
+    token.document.actor = { items: [torch(30, { active: false, remaining: 0 })] } as never;
+
+    expect(await reconcileCreatedTokenLightForUser(token.document as never, "gm-1")).toBeNull();
+    expect(token.document.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("advancePartyLightSources", () => {
+  it("advances each party member's lit sources by one turn", async () => {
+    const makeItem = (id: string) => {
+      const item = {
+        id,
+        system: { light: light({ remaining: 3 }) },
+        update: vi.fn(async (data: unknown) => {
+          const change = data as { "system.light"?: unknown };
+          if (change["system.light"]) item.system.light = change["system.light"] as never;
+        }),
+      };
+      return item;
+    };
+    const torchA = makeItem("torch-a");
+    const torchB = makeItem("torch-b");
+
+    const plans = await advancePartyLightSources([{ items: [torchA] }, { items: [torchB] }]);
+
+    expect(plans).toHaveLength(2);
+    expect(torchA.update).toHaveBeenCalledTimes(1);
+    expect(torchB.update).toHaveBeenCalledTimes(1);
+    expect(torchA.system.light).toMatchObject({ remaining: 2 });
+    expect(torchB.system.light).toMatchObject({ remaining: 2 });
+  });
+});
+
 describe("advanceLightSources", () => {
   it("burns through a stack of torches marked used up when burnt out", async () => {
     const torchItem = {
@@ -222,9 +281,25 @@ describe("light source wiring", () => {
     expect(source).toContain("reconcileItemLightForUser(item, userId)");
     expect(source).toContain("excludeItemId: item.id");
     expect(source).toContain("reconcileActorLight");
+    expect(source).toContain('Hooks.on("createToken"');
+    expect(source).toContain("reconcileCreatedTokenLightForUser(token, userId)");
     expect(source).not.toContain("syncItemLight");
     expect(source).not.toContain("osr-helper");
     expect(source).not.toContain("light-sources-turns");
     expect(source).not.toContain("updateSetting");
+  });
+
+  it("offers a GM action to advance a party turn", () => {
+    const sheet = readFileSync(new URL("../party/party-sheet.js", import.meta.url), "utf8");
+    const template = readFileSync(new URL("../../templates/apps/party-sheet.html", import.meta.url), "utf8");
+    expect(sheet).toContain("advanceTurn: OsePartySheet._onAdvanceTurn");
+    expect(sheet).toContain("advancePartyLightSources(OseParty.currentParty)");
+    expect(template).toContain('data-action="advanceTurn"');
+  });
+
+  it("fills remaining from turns when an item sheet light is ticked lit", () => {
+    const sheet = readFileSync(new URL("../item/item-sheet.js", import.meta.url), "utf8");
+    expect(sheet).toContain("startingRemaining");
+    expect(sheet).toContain('input?.name === "system.light.active"');
   });
 });

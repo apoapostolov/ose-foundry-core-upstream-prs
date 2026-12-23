@@ -1,6 +1,7 @@
 /**
  * @file An application for managing the current party.
  */
+import { advancePartyLightSources } from "../light-sources-runtime";
 import OseParty from "./party";
 import OsePartyXP from "./party-xp";
 
@@ -37,6 +38,7 @@ export default class OsePartySheet extends HandlebarsApplicationMixin(Applicatio
     window: { resizable: true },
     dragDrop: [{ dragSelector: ".actor-list .actor", dropSelector: ".party-members" }],
     actions: {
+      advanceTurn: OsePartySheet._onAdvanceTurn,
       dealXP: OsePartySheet._onDealXP,
       openActorSheet: OsePartySheet._onOpenActorSheet,
       removeActor: OsePartySheet._onRemoveActor,
@@ -154,6 +156,9 @@ export default class OsePartySheet extends HandlebarsApplicationMixin(Applicatio
     return id ? game.actors.get(id) : undefined;
   }
 
+  static _onAdvanceTurn() {
+    return this._handleAdvanceTurn();
+  }
   static _onDealXP() {
     return this._handleDealXP();
   }
@@ -162,6 +167,11 @@ export default class OsePartySheet extends HandlebarsApplicationMixin(Applicatio
   }
   static _onRemoveActor(_event, target) {
     return this._handleRemoveActor(target);
+  }
+
+  async _handleAdvanceTurn() {
+    if (!game.user.isGM) return;
+    await advancePartyLightSources(OseParty.currentParty);
   }
 
   _handleDealXP() {
