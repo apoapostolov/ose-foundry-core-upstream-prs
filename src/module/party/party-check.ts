@@ -51,8 +51,9 @@ const sourceTypes: CheckSourceType[] = ["exploration", "score", "save", "ability
 const finite = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
 const findAbility = (actor: PartyCheckActor, name: string): PartyCheckAbility | undefined => {
+  const wanted = name.trim().toLowerCase();
   for (const item of actor.items ?? []) {
-    if (item.type === "ability" && item.name === name) return item;
+    if (item.type === "ability" && item.name.trim().toLowerCase() === wanted) return item;
   }
   return undefined;
 };
@@ -78,13 +79,14 @@ export const parsePartyCheck = (value: unknown): PartyCheck | null => {
 
 /** Names of rollable abilities in the party, including class skills with their own die and target. */
 export const abilityChoices = (actors: PartyCheckActor[]): string[] => {
-  const names = new Set<string>();
+  const names = new Map<string, string>();
   for (const actor of actors) {
     for (const item of actor.items ?? []) {
-      if (item.type === "ability" && item.system?.roll) names.add(item.name);
+      const key = item.name.trim().toLowerCase();
+      if (item.type === "ability" && item.system?.roll && !names.has(key)) names.set(key, item.name);
     }
   }
-  return [...names].sort((a, b) => a.localeCompare(b));
+  return [...names.values()].sort((a, b) => a.localeCompare(b));
 };
 
 /** A target is a number the system already stores or derives, never a fresh table. */
@@ -113,9 +115,28 @@ export const checkForActor = (actor: PartyCheckActor, source: CheckSource): Acto
   return { ...base, formula: "1d20", direction: "check" };
 };
 
-/** The public card names the check but never names actors or outcomes. */
-export const partyCheckCard = (check: PartyCheck): string =>
-  `<p><strong>${escapeHtml(check.label)}</strong></p><p>${escapeHtml(game.i18n.localize("OSE.partyCheck.RollPrompt"))}</p>`;
+/** Name shown for the chosen source: a localized skill, score or save name, or the ability's own name. */
+const sourceLabel = (source: CheckSource): string => {
+  if (source.type === "exploration") {
+    const key = CONFIG.OSE.exploration_skills[source.key as ExplorationSkill];
+    return key ? game.i18n.localize(key) : source.key;
+  }
+  if (source.type === "score") {
+    const key = CONFIG.OSE.scores[source.key as Attribute];
+    return key ? game.i18n.localize(key) : source.key;
+  }
+  if (source.type === "save") {
+    const key = CONFIG.OSE.saves_long[source.key as Save];
+    return key ? game.i18n.localize(key) : source.key;
+  }
+  return source.key;
+};
+
+/** The public card names the check and the source being rolled, never actors or outcomes. */
+export const partyCheckCard = (check: PartyCheck): string => {
+  const prompt = game.i18n.format("OSE.partyCheck.RollPrompt", { ability: sourceLabel(check.source) });
+  return `<p><strong>${escapeHtml(check.label)}</strong></p><p>${escapeHtml(prompt)}</p>`;
+};
 
 /** Each actor's owner receives only their own die and target. */
 export const partyCheckInstruction = (check: PartyCheck, checkForOne: ActorCheck): string => {
@@ -129,6 +150,7 @@ export const partyCheckInstruction = (check: PartyCheck, checkForOne: ActorCheck
   const instruction = game.i18n.format("OSE.partyCheck.RollOwn", {
     formula: checkForOne.formula,
     direction,
+    ability: sourceLabel(check.source),
   });
   const scoreNote =
     checkForOne.direction === "check" ? `<p>${escapeHtml(game.i18n.localize("OSE.partyCheck.ScoreNote"))}</p>` : "";

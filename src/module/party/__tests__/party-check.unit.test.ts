@@ -61,8 +61,22 @@ describe("parsePartyCheck", () => {
 });
 
 describe("abilityChoices", () => {
-  it("lists each rollable ability once", () => {
-    expect(abilityChoices([hero, orc, noData])).toEqual(["Hide in shadows"]);
+  it("lists each rollable ability once, keeping the first spelling found", () => {
+    const variant: PartyCheckActor = {
+      id: "d",
+      name: "Variant",
+      items: [
+        { name: "HIDE IN SHADOWS", type: "ability", system: { roll: "1d6" } },
+        { name: "  hide in shadows  ", type: "ability", system: { roll: "1d6" } },
+        { name: "Open doors", type: "ability", system: { roll: "1d6" } },
+      ],
+    };
+    const second: PartyCheckActor = {
+      id: "e",
+      name: "Second",
+      items: [{ name: "open doors", type: "ability", system: { roll: "1d6" } }],
+    };
+    expect(abilityChoices([hero, variant, second, orc, noData])).toEqual(["Hide in shadows", "Open doors"]);
   });
 });
 
@@ -105,6 +119,14 @@ describe("checkForActor", () => {
     expect(checkForActor(orc, source)).toMatchObject({ formula: "1d6", direction: "below", target: 3 });
     expect(checkForActor(noData, source)).toBeNull();
   });
+
+  it("matches a chosen ability name regardless of capitalisation", () => {
+    expect(targetFor(hero, { type: "ability", key: "HIDE IN SHADOWS" })).toBe(40);
+    expect(checkForActor(orc, { type: "ability", key: "hide in shadows" })).toMatchObject({
+      formula: "1d6",
+      target: 3,
+    });
+  });
 });
 
 describe("chat cards", () => {
@@ -120,6 +142,17 @@ describe("chat cards", () => {
     expect(partyCheckInstruction(check, own)).toContain("1d6");
     expect(partyCheckInstruction(check, own)).toContain("3");
     expect(partyCheckInstruction(check, own)).not.toContain("Hero");
+  });
+
+  it("names the ability being rolled on the public card and in the player instruction", () => {
+    if (!check) throw new Error("expected a valid check");
+    const own = checkForActor(orc, check.source);
+    if (!own) throw new Error("expected an actor check");
+    expect(partyCheckCard(check)).toContain("Hide in shadows");
+    expect(partyCheckInstruction(check, own)).toContain("Hide in shadows");
+    const listen = parsePartyCheck({ label: "Listen", source: "exploration:ld" });
+    if (!listen) throw new Error("expected an exploration check");
+    expect(partyCheckCard(listen)).toContain("OSE.exploration.ld.long");
   });
 
   it("adds the score check rule to the player's instruction", () => {

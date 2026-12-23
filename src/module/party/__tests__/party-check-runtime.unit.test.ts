@@ -69,6 +69,7 @@ describe("rollPartyCheck", () => {
     const [card, heroWhisper, orcWhisper, unownedWhisper] = sent;
     expect(card?.whisper).toBeUndefined();
     expect(card?.content).toContain("Hide");
+    expect(card?.content).toContain("Hide in shadows");
     expect(card?.content).not.toContain("Hero");
     expect(card?.content).not.toContain("1d100");
     expect(card?.content).not.toContain("40");
