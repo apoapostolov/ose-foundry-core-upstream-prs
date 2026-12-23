@@ -26,11 +26,9 @@ import OseItem from "./module/item/entity";
 import OseItemSheet from "./module/item/item-sheet";
 import { registerRollLinks } from "./module/journal/roll-links";
 import { registerSheetTour } from "./module/journal/sheet-tour";
-import { advanceLightSources, syncItemLight } from "./module/light-sources-runtime";
-import { createDungeonTurnWatcher } from "./module/light-sources-turns";
+import { advanceLightSources, reconcileActorLight, reconcileItemLightForUser } from "./module/light-sources-runtime";
 import { migrateQuickStartPregens, promptClassMigration, repairSpellSlotAdjustments } from "./module/migration";
 import { convertSingleActor } from "./module/migration/convert-actor";
-import OseParty from "./module/party/party";
 import OsePartySheet from "./module/party/party-sheet";
 import templates from "./module/preloadTemplates";
 import * as renderList from "./module/renderList";
@@ -45,13 +43,6 @@ import { migrateTweaks } from "./module/effects/tweak-effects";
 /* -------------------------------------------- */
 /*  Foundry VTT Initialization                  */
 /* -------------------------------------------- */
-
-const dungeonTurnWatcher = createDungeonTurnWatcher({
-  isModuleActive: () => Boolean(game.modules.get("osr-helper")?.active),
-  isActiveGM: () => Boolean(game.user?.isActiveGM),
-  getParty: () => OseParty.currentParty,
-  advance: advanceLightSources,
-});
 
 Hooks.once("init", async () => {
   CONFIG.OSE = OSE;
@@ -93,7 +84,7 @@ Hooks.once("init", async () => {
     rollsStartingHp,
     convertSingleActor,
     advanceLightSources,
-    syncItemLight,
+    reconcileActorLight,
   };
 
   // Init Party Sheet handler
@@ -167,9 +158,6 @@ Hooks.once("ready", async () => {
   await migrateTweaks();
   await repairSpellSlotAdjustments();
   await promptClassMigration();
-  if (game.modules.get("osr-helper")?.active && game.user.isActiveGM) {
-    dungeonTurnWatcher.resync(await game.settings.get("osr-helper", "turnData"));
-  }
 });
 
 Hooks.on("importAdventure", migrateQuickStartPregens);
@@ -200,8 +188,9 @@ Hooks.on("renderChatMessageHTML", chat.addChatMessageButtons);
 Hooks.on("renderRollTableSheet", treasure.augmentTable);
 Hooks.on("renderActiveEffectConfig", augmentEffectConfig);
 Hooks.on("updateActor", party.update);
-Hooks.on("updateItem", syncItemLight);
-Hooks.on("updateSetting", dungeonTurnWatcher.onUpdateSetting);
+Hooks.on("createItem", (item, _options, userId) => reconcileItemLightForUser(item, userId));
+Hooks.on("updateItem", (item, _change, _options, userId) => reconcileItemLightForUser(item, userId));
+Hooks.on("deleteItem", (item, _options, userId) => reconcileItemLightForUser(item, userId, { excludeItemId: item.id }));
 /**
  * @param {OSECombatTracker} app - The combat tracker application
  * @param {HTMLElement} html - The HTML element of the combat tracker

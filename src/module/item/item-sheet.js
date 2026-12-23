@@ -24,7 +24,6 @@ import {
   legendSuggestions,
   renameColumnKeys,
 } from "../classes/tables";
-import { hasLightSourceData } from "../light-sources";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -195,7 +194,6 @@ export default class OseItemSheet extends HandlebarsApplicationMixin(ItemSheetV2
       img: item.img,
       type: item.type,
       system: item.system,
-      isLightSource: item.type === "item" && hasLightSourceData(item.system?.light),
       owner: item.isOwner,
       config: {
         ...CONFIG.OSE,

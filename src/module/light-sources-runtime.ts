@@ -1,56 +1,131 @@
 /**
  * @file Document-facing light source helpers.
  */
-import {
-  hasLightChange,
-  type LightState,
-  parseLight,
-  planAdvanceLights,
-  type SceneGridLike,
-  tokenLightChanges,
-} from "./light-sources";
+import { largestLitLight, planAdvanceLights, type SceneGridLike, tokenLightChanges } from "./light-sources";
+
+type TokenLight = { dim: number; bright: number };
+
+type LightTokenDocument = {
+  light?: { dim?: unknown; bright?: unknown };
+  flags?: Record<string, Record<string, unknown>>;
+  getFlag?: (scope: string, key: string) => unknown;
+  parent?: { grid?: SceneGridLike };
+  update: (data: unknown) => Promise<unknown>;
+};
 
 type LightTokenPlaceable = {
   isOwner: boolean;
-  document: {
-    parent?: { grid?: SceneGridLike };
-    update: (data: unknown) => Promise<unknown>;
-  };
+  document: LightTokenDocument;
 };
 
 type LightItem = {
   id: string;
-  system?: { light?: unknown };
-  parent?: { getActiveTokens?: () => Iterable<LightTokenPlaceable> };
+  system?: {
+    light?: unknown;
+    quantity?: { value?: number | null };
+  };
+  parent?: {
+    getActiveTokens?: () => Iterable<LightTokenPlaceable>;
+  };
   update: (data: unknown) => Promise<unknown>;
+};
+
+type LightActor = {
+  items?: Iterable<LightItem>;
+  getActiveTokens?: () => Iterable<LightTokenPlaceable>;
+};
+
+const SAVED_LIGHT_FLAG = "lightSourcePrevious";
+
+const flagScope = () => {
+  const game = (globalThis as { game?: { system?: { id?: string } } }).game;
+  return game?.system?.id ?? "ose";
+};
+
+const savedLight = (value: unknown): TokenLight | null => {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as { dim?: unknown; bright?: unknown };
+  const dim = Number(raw.dim);
+  const bright = Number(raw.bright);
+  if (!Number.isFinite(dim) || !Number.isFinite(bright)) return null;
+  return { dim: Math.max(0, dim), bright: Math.max(0, bright) };
+};
+
+const readSavedLight = (document: LightTokenDocument) => {
+  const scope = flagScope();
+  const value = document.getFlag?.(scope, SAVED_LIGHT_FLAG) ?? document.flags?.[scope]?.[SAVED_LIGHT_FLAG];
+  return savedLight(value);
+};
+
+const currentTokenLight = (document: LightTokenDocument): TokenLight => {
+  const dim = Number(document.light?.dim);
+  const bright = Number(document.light?.bright);
+  return {
+    dim: Number.isFinite(dim) ? Math.max(0, dim) : 0,
+    bright: Number.isFinite(bright) ? Math.max(0, bright) : 0,
+  };
 };
 
 /** Advance every lit light item on an actor by one turn. */
 export const advanceLightSources = async (actor: { items?: Iterable<LightItem> }) => {
-  const plan = planAdvanceLights(actor.items ?? []);
+  const items = [...(actor.items ?? [])];
+  const plan = planAdvanceLights(items);
   for (const update of plan.updates) {
-    const item = [...(actor.items ?? [])].find((candidate) => candidate.id === update._id);
+    const item = items.find((candidate) => candidate.id === update._id);
     await item?.update(update);
   }
   return plan;
 };
 
-/** Mirror an item's light state to active tokens when its light fields change. */
-export const syncItemLight = async (
-  item: LightItem,
-  change: Record<string, unknown> = {},
-  _options: unknown = {},
-  _userId = "",
-) => {
-  if (!hasLightChange(change)) return [];
-  const light: LightState = parseLight(item.system?.light);
-  const tokens = [...(item.parent?.getActiveTokens?.() ?? [])].filter((token) => token.isOwner);
-  const updates = await Promise.all(
-    tokens.map(async (token) => {
-      const update = { light: tokenLightChanges(light, token.document.parent?.grid) };
-      await token.document.update(update);
-      return update;
-    }),
-  );
+/**
+ * Apply the actor's widest lit radius to every active owned token. The first
+ * light applied remembers the token's own light, and the last light going out
+ * restores it. With no lit items and nothing saved, token light is untouched.
+ */
+export const reconcileActorLight = async (actor: LightActor, options: { excludeItemId?: string } = {}) => {
+  const tokens = [...(actor.getActiveTokens?.() ?? [])].filter((token) => token.isOwner);
+  if (tokens.length === 0) return [];
+
+  const items = [...(actor.items ?? [])].filter((item) => item.id !== options.excludeItemId);
+  const best = largestLitLight(items);
+  const scope = flagScope();
+  const updates: Record<string, unknown>[] = [];
+
+  for (const token of tokens) {
+    const document = token.document;
+    const previous = readSavedLight(document);
+
+    if (best) {
+      const update: Record<string, unknown> = {
+        light: tokenLightChanges(best, document.parent?.grid),
+      };
+      if (!previous) {
+        update.flags = { [scope]: { [SAVED_LIGHT_FLAG]: currentTokenLight(document) } };
+      }
+      await document.update(update);
+      updates.push(update);
+    } else if (previous) {
+      const update: Record<string, unknown> = {
+        light: previous,
+        flags: { [scope]: { [SAVED_LIGHT_FLAG]: null } },
+      };
+      await document.update(update);
+      updates.push(update);
+    }
+  }
+
   return updates;
+};
+
+/** Run actor light reconciliation only on the client that changed the item. */
+export const reconcileItemLightForUser = (
+  item: { parent?: LightActor },
+  userId: unknown,
+  options: { excludeItemId?: string } = {},
+) => {
+  const currentUserId = (globalThis as { game?: { user?: { id?: string } } }).game?.user?.id;
+  if (typeof userId !== "string" || userId !== currentUserId) return Promise.resolve([]);
+  const actor = item.parent;
+  if (!actor) return Promise.resolve([]);
+  return reconcileActorLight(actor, options);
 };

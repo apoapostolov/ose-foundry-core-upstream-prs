@@ -426,6 +426,8 @@
   "OSE.items.LightRemainingHint": "Turns left before the light goes out",
   "OSE.items.LightRadius": "Radius",
   "OSE.items.LightRadiusHint": "Light radius in feet. Converted to metres when the scene uses metres.",
+  "OSE.items.LightUsedUp": "Used up when burnt out",
+  "OSE.items.LightUsedUpHint": "Lowers the quantity by one and puts the light out. A stack with quantity left resets to full turns for the next light.",
   "TYPES.Item.class": "Class",
   "TYPES.Item.race": "Race",
   "OSE.classes.AddAbilities": "Add the abilities gained at this level?",
