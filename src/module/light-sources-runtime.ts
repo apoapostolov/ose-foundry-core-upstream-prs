@@ -2,8 +2,10 @@
  * @file Document-facing light source helpers.
  */
 import {
+  isLit,
   type LightState,
   largestLitLight,
+  parseLight,
   planAdvanceLights,
   type SceneGridLike,
   tokenLightChanges,
@@ -27,6 +29,7 @@ type LightTokenPlaceable = {
 
 type LightItem = {
   id: string;
+  name?: string;
   system?: {
     light?: unknown;
     quantity?: { value?: number | null };
@@ -38,6 +41,7 @@ type LightItem = {
 };
 
 type LightActor = {
+  name?: string;
   items?: Iterable<LightItem>;
   getActiveTokens?: () => Iterable<LightTokenPlaceable>;
 };
@@ -144,11 +148,30 @@ export const reconcileCreatedTokenLightForUser = (document: LightTokenDocument, 
   return applyActorLightToToken(document);
 };
 
-/** Advance every party member's lit light sources by one turn. */
-export const advancePartyLightSources = async (actors: Iterable<{ items?: Iterable<LightItem> }>) => {
-  const plans = [];
-  for (const actor of actors) plans.push(await advanceLightSources(actor));
-  return plans;
+export interface LightTurnEntry {
+  actor: string;
+  item: string;
+  remaining: number;
+  burntOut: boolean;
+}
+
+/** Advance every party member's lit light sources and report what changed. */
+export const advancePartyLightSources = async (actors: Iterable<LightActor>): Promise<LightTurnEntry[]> => {
+  const entries: LightTurnEntry[] = [];
+  for (const actor of actors) {
+    const litBefore = [...(actor.items ?? [])].filter((item) => isLit(parseLight(item.system?.light)));
+    const plan = await advanceLightSources(actor);
+    const burntOut = new Set(plan.extinguished);
+    for (const item of litBefore) {
+      entries.push({
+        actor: actor.name ?? "",
+        item: item.name ?? item.id,
+        remaining: parseLight(item.system?.light).remaining,
+        burntOut: burntOut.has(item.id),
+      });
+    }
+  }
+  return entries;
 };
 
 /** Run actor light reconciliation only on the client that changed the item. */

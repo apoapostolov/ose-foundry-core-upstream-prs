@@ -156,7 +156,7 @@ describe("reconcileActorLight", () => {
     expect(token.document.light).toEqual({ dim: 40, bright: 20 });
   });
 
-  it("skips tokens the user does not own and converts feet to scene units", async () => {
+  it("skips tokens the user does not own and converts feet to display units", async () => {
     const foreign = makeToken({ isOwner: false });
     const owned = makeToken({ units: "m" });
 
@@ -228,9 +228,15 @@ describe("advancePartyLightSources", () => {
     const torchA = makeItem("torch-a");
     const torchB = makeItem("torch-b");
 
-    const plans = await advancePartyLightSources([{ items: [torchA] }, { items: [torchB] }]);
+    const entries = await advancePartyLightSources([
+      { name: "Mira", items: [{ ...torchA, name: "Torch" }] },
+      { name: "Dax", items: [{ ...torchB, name: "Lantern" }] },
+    ]);
 
-    expect(plans).toHaveLength(2);
+    expect(entries).toEqual([
+      { actor: "Mira", item: "Torch", remaining: 2, burntOut: false },
+      { actor: "Dax", item: "Lantern", remaining: 2, burntOut: false },
+    ]);
     expect(torchA.update).toHaveBeenCalledTimes(1);
     expect(torchB.update).toHaveBeenCalledTimes(1);
     expect(torchA.system.light).toMatchObject({ remaining: 2 });
@@ -295,6 +301,10 @@ describe("light source wiring", () => {
     expect(sheet).toContain("advanceTurn: OsePartySheet._onAdvanceTurn");
     expect(sheet).toContain("advancePartyLightSources(OseParty.currentParty)");
     expect(template).toContain('data-action="advanceTurn"');
+    expect(template).toContain('fa-hourglass-half');
+    expect(sheet).toContain("ChatMessage.create");
+    expect(sheet).toContain("OSE.dialog.advanceTurnNone");
+    expect(sheet).toContain("OSE.dialog.lightBurntOut");
   });
 
   it("fills remaining from turns when an item sheet light is ticked lit", () => {

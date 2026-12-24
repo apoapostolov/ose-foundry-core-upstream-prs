@@ -171,7 +171,22 @@ export default class OsePartySheet extends HandlebarsApplicationMixin(Applicatio
 
   async _handleAdvanceTurn() {
     if (!game.user.isGM) return;
-    await advancePartyLightSources(OseParty.currentParty);
+    const entries = await advancePartyLightSources(OseParty.currentParty);
+    const escape = (value) =>
+      String(value).replace(
+        /[&<>"']/g,
+        (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char,
+      );
+    const lines = entries.length
+      ? entries.map((entry) => {
+          const turns = game.i18n.format("OSE.dialog.lightTurnsLeft", { turns: entry.remaining });
+          const burnt = entry.burntOut ? ` (${game.i18n.localize("OSE.dialog.lightBurntOut")})` : "";
+          return `<li>${escape(entry.actor)}: ${escape(entry.item)} (${escape(turns)})${escape(burnt)}</li>`;
+        })
+      : [`<li>${escape(game.i18n.localize("OSE.dialog.advanceTurnNone"))}</li>`];
+    await ChatMessage.create({
+      content: `<p>${escape(game.i18n.localize("OSE.dialog.advanceTurnHeading"))}</p><ul>${lines.join("")}</ul>`,
+    });
   }
 
   _handleDealXP() {
